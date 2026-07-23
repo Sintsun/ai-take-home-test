@@ -21,8 +21,20 @@ class MNISTGANModel(LightningModule):
         self.discriminator = discriminator
         self.adversarial_loss = torch.nn.MSELoss()
 
+        # Fixed noise/labels for comparable samples across epochs (filled in on_fit_start)
+        self.sample_z: Optional[Tensor] = None
+        self.sample_labels: Optional[Tensor] = None
+
     def forward(self, z, labels) -> Tensor:
         return self.generator(z, labels)
+
+    def on_fit_start(self) -> None:
+        # Fixed noise + labels 0–9 so samples are comparable across epochs
+        n = self.hparams.n_classes
+        g = torch.Generator(device="cpu")
+        g.manual_seed(12345)
+        self.sample_z = torch.randn(n, self.hparams.latent_dim, generator=g).to(self.device)
+        self.sample_labels = torch.arange(0, n, device=self.device)
 
     def configure_optimizers(self):
         opt_g = torch.optim.Adam(
@@ -100,30 +112,38 @@ class MNISTGANModel(LightningModule):
         return log_dict, loss
 
     def on_epoch_end(self):
-        # Log predicted samples to wandb at the end of each epoch
-        n = self.hparams.n_classes
-        z = torch.randn(n, self.hparams.latent_dim, device=self.device)
-        labels = torch.arange(0, n, device=self.device)
+        # Skip val/test/sanity — this hook also fires after those loops in PL 1.5
+        if (
+            self.trainer.sanity_checking
+            or self.trainer.validating
+            or self.trainer.testing
+            or self.sample_z is None
+        ):
+            return
 
         with torch.no_grad():
-            gen_imgs = self.generator(z, labels)
+            gen_imgs = self.generator(self.sample_z, self.sample_labels)
 
         # Undo Normalize([0.5], [0.5]) for visualization
-        gen_imgs = ((gen_imgs + 1) / 2).clamp(0, 1).cpu()
+        gen_imgs = ((gen_imgs + 1) / 2).clamp(0, 1).detach().cpu()
 
-        loggers = self.trainer.logger
-        if not isinstance(loggers, (list, tuple)):
-            loggers = [loggers]
+        images = [
+            wandb.Image(
+                gen_imgs[i].squeeze(0).numpy(),
+                caption=f"label={int(self.sample_labels[i].item())}",
+            )
+            for i in range(gen_imgs.size(0))
+        ]
 
-        for logger in loggers:
-            if type(logger).__name__ == "WandbLogger":
-                logger.experiment.log(
-                    {
-                        "gen_imgs": [
-                            wandb.Image(
-                                gen_imgs[i], caption=f"label={labels[i].item()}"
-                            )
-                            for i in range(n)
-                        ]
-                    }
-                )
+        # Resolve WandbLogger the same way as src/callbacks/wandb_callbacks.py
+        logger = self.logger
+        if logger is None:
+            return
+        if type(logger).__name__ == "LoggerCollection":
+            logger = next(
+                (lg for lg in logger if type(lg).__name__ == "WandbLogger"), None
+            )
+        if type(logger).__name__ != "WandbLogger":
+            return
+
+        logger.experiment.log({"gen_imgs": images})
