@@ -99,13 +99,30 @@ class MNISTGANModel(LightningModule):
         return log_dict, loss
 
     def on_epoch_end(self):
-        # TODO: implement functionality to log predicted images to wandb
-        #     : at the end of each epoch
+        # Log predicted samples to wandb at the end of each epoch
+        n = self.hparams.n_classes
+        z = torch.randn(n, self.hparams.latent_dim, device=self.device)
+        labels = torch.arange(0, n, device=self.device)
 
-        # TODO: Create fake images
+        with torch.no_grad():
+            gen_imgs = self.generator(z, labels)
 
-        for logger in self.trainer.logger:
+        # Undo Normalize([0.5], [0.5]) for visualization
+        gen_imgs = ((gen_imgs + 1) / 2).clamp(0, 1).cpu()
+
+        loggers = self.trainer.logger
+        if not isinstance(loggers, (list, tuple)):
+            loggers = [loggers]
+
+        for logger in loggers:
             if type(logger).__name__ == "WandbLogger":
-                # TODO: log fake images to wandb (https://docs.wandb.ai/guides/track/log/media)
-                #     : replace `None` with your wandb Image object
-                logger.experiment.log({"gen_imgs": None})
+                logger.experiment.log(
+                    {
+                        "gen_imgs": [
+                            wandb.Image(
+                                gen_imgs[i], caption=f"label={labels[i].item()}"
+                            )
+                            for i in range(n)
+                        ]
+                    }
+                )
