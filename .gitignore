@@ -18,6 +18,9 @@ outputs/
 multirun/
 *.ckpt
 
+# Local notes (do not upload)
+LOCAL_NOTES.md
+
 # OS
 .DS_Store
 Thumbs.db

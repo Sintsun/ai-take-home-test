@@ -48,8 +48,9 @@ class MNISTGANModel(LightningModule):
         return None
 
     def test_step(self, batch, batch_idx) -> Union[Tensor, Dict[str, Any], None]:
-        # TODO: if you have time, try implementing a test step
-        raise NotImplementedError
+        log_dict, loss = self.step(batch, batch_idx)
+        self.log_dict({"/".join(("test", k)): v for k, v in log_dict.items()})
+        return None
  
     def step(self, batch, batch_idx, optimizer_idx=None) -> Tuple[Dict[str, Tensor], Optional[Tensor]]:
         # When training with pytorch lightning, because we defined 2 optimizers in

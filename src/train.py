@@ -76,10 +76,12 @@ def train(config: DictConfig) -> Optional[float]:
     log.info("Starting training!")
     trainer.fit(model=model, datamodule=datamodule)
 
-    # Evaluate model on test set, using the best model achieved during training
+    # Evaluate on test set with current weights after fit.
+    # In PL 1.5, test(ckpt_path=None) without model=... is rewritten to "best".
+    # Pass model explicitly so None means "use weights already in memory".
     if config.get("test_after_training") and not config.trainer.get("fast_dev_run"):
         log.info("Starting testing!")
-        trainer.test()
+        trainer.test(model=model, datamodule=datamodule, ckpt_path=None)
 
     # Make sure everything closed properly
     log.info("Finalizing!")
