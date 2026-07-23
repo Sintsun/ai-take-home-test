@@ -1,0 +1,5 @@
+_target_: src.models.modules.generators.Generator
+n_classes: ${model.n_classes}
+latent_dim: ${model.latent_dim}
+channels: ${model.channels}
+img_size: ${model.img_size}

@@ -1,0 +1,4 @@
+_target_: src.models.modules.discriminators.Discriminator
+n_classes: ${model.n_classes}
+channels: ${model.channels}
+img_size: ${model.img_size}

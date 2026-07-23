@@ -13,6 +13,7 @@ class MNISTGANModel(LightningModule):
         self,
         generator: nn.Module,
         discriminator: nn.Module,
+        loss_type: str = "hinge",
         **kwargs
     ):
         super().__init__()
@@ -20,10 +21,14 @@ class MNISTGANModel(LightningModule):
 
         self.generator = generator
         self.discriminator = discriminator
+        self.loss_type = loss_type.lower()
+        if self.loss_type not in {"mse", "hinge"}:
+            raise ValueError(f"Unsupported loss_type={loss_type!r}; use 'mse' or 'hinge'")
 
         # Fixed noise/labels for comparable samples across epochs (filled in on_fit_start)
         self.sample_z: Optional[Tensor] = None
         self.sample_labels: Optional[Tensor] = None
+        self.adversarial_loss = nn.MSELoss()
 
     def forward(self, z, labels) -> Tensor:
         return self.generator(z, labels)
@@ -65,10 +70,7 @@ class MNISTGANModel(LightningModule):
         return None
  
     def step(self, batch, batch_idx, optimizer_idx=None) -> Tuple[Dict[str, Tensor], Optional[Tensor]]:
-        # Hinge adversarial loss (common in modern GANs):
-        #   D: E[relu(1 - D(real))] + E[relu(1 + D(fake))]
-        #   G: E[-D(fake)]
-
+        # loss_type: "mse" (LSGAN) or "hinge"
         imgs, labels = batch
         batch_size = imgs.shape[0]
 
@@ -82,17 +84,29 @@ class MNISTGANModel(LightningModule):
 
         if optimizer_idx == 0 or not self.training:
             gen_imgs = self.generator(z, gen_labels)
-            g_loss = -self.discriminator(gen_imgs, gen_labels).mean()
+            validity = self.discriminator(gen_imgs, gen_labels)
+            if self.loss_type == "hinge":
+                g_loss = -validity.mean()
+            else:
+                valid = torch.ones_like(validity)
+                g_loss = self.adversarial_loss(validity, valid)
             log_dict["g_loss"] = g_loss
             loss = g_loss
 
         if optimizer_idx == 1 or not self.training:
-            real_loss = torch.relu(1.0 - self.discriminator(imgs, labels)).mean()
             gen_imgs = self.generator(z, gen_labels)
-            fake_loss = torch.relu(
-                1.0 + self.discriminator(gen_imgs.detach(), gen_labels)
-            ).mean()
-            d_loss = real_loss + fake_loss
+            real_validity = self.discriminator(imgs, labels)
+            fake_validity = self.discriminator(gen_imgs.detach(), gen_labels)
+            if self.loss_type == "hinge":
+                real_loss = torch.relu(1.0 - real_validity).mean()
+                fake_loss = torch.relu(1.0 + fake_validity).mean()
+                d_loss = real_loss + fake_loss
+            else:
+                valid = torch.ones_like(real_validity)
+                fake = torch.zeros_like(fake_validity)
+                real_loss = self.adversarial_loss(real_validity, valid)
+                fake_loss = self.adversarial_loss(fake_validity, fake)
+                d_loss = (real_loss + fake_loss) / 2
             log_dict["real_loss"] = real_loss
             log_dict["fake_loss"] = fake_loss
             log_dict["d_loss"] = d_loss
