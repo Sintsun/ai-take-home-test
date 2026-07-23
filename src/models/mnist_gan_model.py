@@ -4,6 +4,7 @@ import wandb
 import torch
 import torch.nn as nn
 from torch import Tensor
+from torchvision.utils import make_grid
 from pytorch_lightning import LightningModule
 
 
@@ -19,7 +20,6 @@ class MNISTGANModel(LightningModule):
 
         self.generator = generator
         self.discriminator = discriminator
-        self.adversarial_loss = torch.nn.MSELoss()
 
         # Fixed noise/labels for comparable samples across epochs (filled in on_fit_start)
         self.sample_z: Optional[Tensor] = None
@@ -65,9 +65,9 @@ class MNISTGANModel(LightningModule):
         return None
  
     def step(self, batch, batch_idx, optimizer_idx=None) -> Tuple[Dict[str, Tensor], Optional[Tensor]]:
-        # When training with pytorch lightning, because we defined 2 optimizers in
-        # the `configure_optimizers` function above, we use the `optimizer_idx` parameter
-        # to keep a track of which network is being optimised.
+        # Hinge adversarial loss (common in modern GANs):
+        #   D: E[relu(1 - D(real))] + E[relu(1 + D(fake))]
+        #   G: E[-D(fake)]
 
         imgs, labels = batch
         batch_size = imgs.shape[0]
@@ -75,35 +75,24 @@ class MNISTGANModel(LightningModule):
         log_dict = {}
         loss = None
 
-        # Adversarial ground truths (Least-Squares GAN / MSE)
-        valid = torch.ones(batch_size, 1, device=self.device, dtype=imgs.dtype)
-        fake = torch.zeros(batch_size, 1, device=self.device, dtype=imgs.dtype)
-
-        # Noise and labels for generator input
         z = torch.randn(batch_size, self.hparams.latent_dim, device=self.device)
         gen_labels = torch.randint(
             0, self.hparams.n_classes, (batch_size,), device=self.device
         )
 
         if optimizer_idx == 0 or not self.training:
-            # Optimize generator: fool the discriminator
             gen_imgs = self.generator(z, gen_labels)
-            g_loss = self.adversarial_loss(
-                self.discriminator(gen_imgs, gen_labels), valid
-            )
+            g_loss = -self.discriminator(gen_imgs, gen_labels).mean()
             log_dict["g_loss"] = g_loss
             loss = g_loss
 
         if optimizer_idx == 1 or not self.training:
-            # Optimize discriminator: real -> valid, fake -> fake
-            real_loss = self.adversarial_loss(
-                self.discriminator(imgs, labels), valid
-            )
+            real_loss = torch.relu(1.0 - self.discriminator(imgs, labels)).mean()
             gen_imgs = self.generator(z, gen_labels)
-            fake_loss = self.adversarial_loss(
-                self.discriminator(gen_imgs.detach(), gen_labels), fake
-            )
-            d_loss = (real_loss + fake_loss) / 2
+            fake_loss = torch.relu(
+                1.0 + self.discriminator(gen_imgs.detach(), gen_labels)
+            ).mean()
+            d_loss = real_loss + fake_loss
             log_dict["real_loss"] = real_loss
             log_dict["fake_loss"] = fake_loss
             log_dict["d_loss"] = d_loss
@@ -127,15 +116,9 @@ class MNISTGANModel(LightningModule):
         # Undo Normalize([0.5], [0.5]) for visualization
         gen_imgs = ((gen_imgs + 1) / 2).clamp(0, 1).detach().cpu()
 
-        images = [
-            wandb.Image(
-                gen_imgs[i].squeeze(0).numpy(),
-                caption=f"label={int(self.sample_labels[i].item())}",
-            )
-            for i in range(gen_imgs.size(0))
-        ]
+        # Merge labels 0–9 into a grid (e.g. 2 rows × 5) for easier viewing
+        grid = make_grid(gen_imgs, nrow=5, padding=2, normalize=False)
 
-        # Resolve WandbLogger the same way as src/callbacks/wandb_callbacks.py
         logger = self.logger
         if logger is None:
             return
@@ -146,4 +129,11 @@ class MNISTGANModel(LightningModule):
         if type(logger).__name__ != "WandbLogger":
             return
 
-        logger.experiment.log({"gen_imgs": images})
+        logger.experiment.log(
+            {
+                "gen_imgs": wandb.Image(
+                    grid,
+                    caption="labels 0-9 (row-major), fixed noise",
+                )
+            }
+        )
