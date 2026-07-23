@@ -1,0 +1,18 @@
+{
+  "os": "Windows-10-10.0.26200-SP0",
+  "python": "CPython 3.8.20",
+  "startedAt": "2026-07-23T13:38:17.269842Z",
+  "args": [
+    "experiment=train_mnist_gan.yaml"
+  ],
+  "program": "run.py",
+  "git": {
+    "remote": "https://github.com/pantheon-lab-public/ai-take-home-test.git",
+    "commit": "c15109c0f48ed5b0a23b8955356715b4d98eccc4"
+  },
+  "email": "sintsun01@gmail.com",
+  "root": ".",
+  "host": "Miaow",
+  "executable": "C:\\Users\\Miaow\\anaconda3\\envs\\pantheon-py38\\python.exe",
+  "writerId": "8tzawlurnl6a6mh981nld09sdfz9xe46"
+}

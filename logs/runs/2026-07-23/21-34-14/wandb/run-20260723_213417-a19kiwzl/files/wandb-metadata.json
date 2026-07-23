@@ -1,0 +1,41 @@
+{
+  "os": "Windows-10-10.0.26200-SP0",
+  "python": "CPython 3.8.20",
+  "startedAt": "2026-07-23T13:34:17.820274Z",
+  "args": [
+    "experiment=train_mnist_gan.yaml"
+  ],
+  "program": "run.py",
+  "git": {
+    "remote": "https://github.com/pantheon-lab-public/ai-take-home-test.git",
+    "commit": "c15109c0f48ed5b0a23b8955356715b4d98eccc4"
+  },
+  "email": "sintsun01@gmail.com",
+  "root": ".",
+  "host": "Miaow",
+  "executable": "C:\\Users\\Miaow\\anaconda3\\envs\\pantheon-py38\\python.exe",
+  "cpu_count": 20,
+  "cpu_count_logical": 20,
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "gpu_count": 1,
+  "disk": {
+    "/": {
+      "total": "1999255891968",
+      "used": "585614606336"
+    }
+  },
+  "memory": {
+    "total": "68086775808"
+  },
+  "gpu_nvidia": [
+    {
+      "name": "NVIDIA GeForce RTX 4090",
+      "memoryTotal": "25757220864",
+      "cudaCores": 16384,
+      "architecture": "Ada",
+      "uuid": "GPU-ecdc4c9b-7152-2fa7-a46f-fcfedc283dcd"
+    }
+  ],
+  "cudaVersion": "13.3",
+  "writerId": "5p2jxsbsxnedwoqjl6cwotxk9d6klpkz"
+}
