@@ -1,8 +1,26 @@
 # IDE
 .idea/
+.vscode/
+.cursor/
 
 # Large data, see gs://pantheon-models/voice-conversion/data
 data/pretrained_vocoders
+
+# Dataset downloads (keep placeholder)
+data/**
+!data/.gitkeep
+
+# Training / experiment outputs
+logs/
+wandb/
+ckpts/
+outputs/
+multirun/
+*.ckpt
+
+# OS
+.DS_Store
+Thumbs.db
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

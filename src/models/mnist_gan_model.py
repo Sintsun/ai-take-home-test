@@ -50,15 +50,11 @@ class MNISTGANModel(LightningModule):
     def test_step(self, batch, batch_idx) -> Union[Tensor, Dict[str, Any], None]:
         # TODO: if you have time, try implementing a test step
         raise NotImplementedError
-
+ 
     def step(self, batch, batch_idx, optimizer_idx=None) -> Tuple[Dict[str, Tensor], Optional[Tensor]]:
-        # TODO: implement the step method of the GAN model.
-        #     : This function should return both a dictionary of losses
-        #     : and current loss of the network being optimised.
-        #     :
-        #     : When training with pytorch lightning, because we defined 2 optimizers in
-        #     : the `configure_optimizers` function above, we use the `optimizer_idx` parameter
-        #     : to keep a track of which network is being optimised.
+        # When training with pytorch lightning, because we defined 2 optimizers in
+        # the `configure_optimizers` function above, we use the `optimizer_idx` parameter
+        # to keep a track of which network is being optimised.
 
         imgs, labels = batch
         batch_size = imgs.shape[0]
@@ -66,31 +62,39 @@ class MNISTGANModel(LightningModule):
         log_dict = {}
         loss = None
 
-        # TODO: Create adversarial ground truths
+        # Adversarial ground truths (Least-Squares GAN / MSE)
+        valid = torch.ones(batch_size, 1, device=self.device, dtype=imgs.dtype)
+        fake = torch.zeros(batch_size, 1, device=self.device, dtype=imgs.dtype)
 
-        # TODO: Create noise and labels for generator input
+        # Noise and labels for generator input
+        z = torch.randn(batch_size, self.hparams.latent_dim, device=self.device)
+        gen_labels = torch.randint(
+            0, self.hparams.n_classes, (batch_size,), device=self.device
+        )
 
         if optimizer_idx == 0 or not self.training:
-            # TODO: generate images and calculate the adversarial loss for the generator
-            # HINT: when optimizer_idx == 0 the model is optimizing the generator
-            raise NotImplementedError
-
-            # TODO: Generate a batch of images
-
-            # TODO: Calculate loss to measure generator's ability to fool the discriminator
+            # Optimize generator: fool the discriminator
+            gen_imgs = self.generator(z, gen_labels)
+            g_loss = self.adversarial_loss(
+                self.discriminator(gen_imgs, gen_labels), valid
+            )
+            log_dict["g_loss"] = g_loss
+            loss = g_loss
 
         if optimizer_idx == 1 or not self.training:
-            # TODO: generate images and calculate the adversarial loss for the discriminator
-            # HINT: when optimizer_idx == 1 the model is optimizing the discriminator
-            raise NotImplementedError
-
-            # TODO: Generate a batch of images
-
-            # TODO: Calculate loss for real images
-
-            # TODO: Calculate loss for fake images
-
-            # TODO: Calculate total discriminator loss
+            # Optimize discriminator: real -> valid, fake -> fake
+            real_loss = self.adversarial_loss(
+                self.discriminator(imgs, labels), valid
+            )
+            gen_imgs = self.generator(z, gen_labels)
+            fake_loss = self.adversarial_loss(
+                self.discriminator(gen_imgs.detach(), gen_labels), fake
+            )
+            d_loss = (real_loss + fake_loss) / 2
+            log_dict["real_loss"] = real_loss
+            log_dict["fake_loss"] = fake_loss
+            log_dict["d_loss"] = d_loss
+            loss = d_loss
 
         return log_dict, loss
 
