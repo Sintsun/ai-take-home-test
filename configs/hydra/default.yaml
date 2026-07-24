@@ -1,6 +1,6 @@
 # output paths for hydra logs
 run:
-  dir: logs/runs/${now:%Y-%m-%d}/mnist_${model.arch}_${model.loss_type}_bs${datamodule.batch_size}_ep${trainer.max_epochs}_lr${model.lr}_${now:%H-%M-%S}
+  dir: logs/runs/${now:%Y-%m-%d}/${datamodule.dataset_name}_${model.arch}_${model.loss_type}_bs${datamodule.batch_size}_ep${trainer.max_epochs}_lr${model.lr}_${now:%H-%M-%S}
 sweep:
   dir: logs/multiruns/${now:%Y-%m-%d_%H-%M-%S}
   subdir: ${hydra.job.num}

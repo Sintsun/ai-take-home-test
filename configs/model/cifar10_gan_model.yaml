@@ -1,0 +1,19 @@
+defaults:
+  - generator: cnn
+  - discriminator: cnn
+
+_target_: src.models.mnist_gan_model.MNISTGANModel
+
+lr: 0.0002
+b1: 0.5
+b2: 0.999
+n_classes: 10
+latent_dim: 100
+channels: 3
+img_size: 32
+
+# Same switches as MNIST:
+#   model/generator=mlp model/discriminator=mlp model.arch=mlp
+#   model.loss_type=mse
+arch: cnn
+loss_type: hinge

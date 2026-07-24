@@ -32,6 +32,7 @@ class MNISTDataModule(LightningDataModule):
         num_workers: int = 0,
         pin_memory: bool = False,
         img_size: int = 32,
+        dataset_name: str = "mnist",
     ):
         super().__init__()
 
@@ -41,6 +42,7 @@ class MNISTDataModule(LightningDataModule):
         self.num_workers = num_workers
         self.pin_memory = pin_memory
         self.img_size = img_size
+        self.dataset_name = dataset_name
 
         self.transforms = transforms.Compose(
             [

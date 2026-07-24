@@ -1,0 +1,24 @@
+# @package _global_
+
+# CIFAR-10 experiment (does not replace MNIST). Examples:
+#   python run.py experiment=train_cifar10_gan trainer.gpus=1
+#   python run.py experiment=train_mnist_gan datamodule=cifar10_datamodule model=cifar10_gan_model trainer.gpus=1
+# Names become e.g. cifar10_cnn_hinge_bs64_ep50_lr0.0002
+
+defaults:
+  - override /trainer: default.yaml
+  - override /model: cifar10_gan_model.yaml
+  - override /datamodule: cifar10_datamodule.yaml
+  - override /callbacks: default.yaml
+  - override /logger: wandb.yaml
+
+seed: 12345
+test_after_training: True
+
+trainer:
+  gpus: 0
+  max_epochs: 50
+
+datamodule:
+  batch_size: 64
+  train_val_test_split: [45_000, 5_000, 10_000]

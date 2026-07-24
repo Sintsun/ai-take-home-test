@@ -2,6 +2,8 @@
 
 # to execute this experiment run:
 # python run.py experiment=train_mnist_gan.yaml
+# switch dataset via ARG (run/ckpt/wandb names follow datamodule.dataset_name):
+# python run.py experiment=train_mnist_gan datamodule=cifar10_datamodule model=cifar10_gan_model
 
 defaults:
   - override /trainer: default.yaml # choose trainer from 'configs/trainer/'

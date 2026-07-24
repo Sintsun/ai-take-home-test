@@ -1,0 +1,10 @@
+_target_: src.datamodules.cifar10_datamodule.CIFAR10DataModule
+
+data_dir: ${data_dir}
+dataset_name: cifar10
+batch_size: 64
+# CIFAR-10: 50k train + 10k test = 60k
+train_val_test_split: [45_000, 5_000, 10_000]
+num_workers: 0
+pin_memory: False
+img_size: 32

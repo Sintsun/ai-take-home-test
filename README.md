@@ -4,9 +4,27 @@
 
 **W&B project:** [sintsun01-ai/Take-Home-Task](https://wandb.ai/sintsun01-ai/Take-Home-Task)
 
-Sample grids are final `gen_imgs` logged with `wandb.Image` (fixed noise, labels 0–9, 2×5). Figures: `images/compare/`, `images/wandb_charts/`, `images/wandb/`.
+Sample grids are final `gen_imgs` logged with `wandb.Image` (fixed noise, labels 0–9, 2×5). Figures: `images/compare/`, `images/compare/cifar10/`, `images/wandb_charts/`, `images/wandb/`.
+
+Switch dataset via Hydra (MNIST default unchanged):
+
+```bash
+python run.py experiment=train_mnist_gan trainer.gpus=1
+python run.py experiment=train_cifar10_gan trainer.gpus=1
+```
+
+Run / wandb / ckpt names use `datamodule.dataset_name`, e.g. `mnist_...` or `cifar10_...`.
+
+---
+
+
+
+## MNIST results
+
+
 
 ### Shared training setup
+
 
 | Parameter  | Value                                           | Where                            |
 | ---------- | ----------------------------------------------- | -------------------------------- |
@@ -17,7 +35,11 @@ Sample grids are final `gen_imgs` logged with `wandb.Image` (fixed noise, labels
 | Classes    | 10 (conditional labels)                         | `model.n_classes`                |
 | Default LR | `2e-4` (unless noted)                           | `model.lr`                       |
 
+
+
+
 ### Ablation parameters (what we varied)
+
 
 | Ablation      | Fixed                              | Varied                                                                      |
 | ------------- | ---------------------------------- | --------------------------------------------------------------------------- |
@@ -26,66 +48,131 @@ Sample grids are final `gen_imgs` logged with `wandb.Image` (fixed noise, labels
 | Epochs        | MLP, hinge, lr=`2e-4`, bs=64       | `trainer.max_epochs`: **20** vs **100**                                     |
 | Learning rate | MLP, hinge, 50 epochs, bs=64       | `model.lr`: **1e-4** vs **5e-4**                                            |
 
-Run naming: `mnist_{arch}_{loss}_bs{bs}_ep{epochs}_lr{lr}`.
+
+
 
 ### Loss curves (wandb charts)
 
-Training / validation losses (`g_loss`, `d_loss`, `real_loss`, `fake_loss` vs `trainer/global_step`). Oscillation is normal for GANs; the longer green curve is MLP hinge 100 epochs; CNN hinge (orange) shows a larger `g_loss` spike.
+Training / validation losses. Oscillation is normal for GANs; the longer green curve is MLP hinge 100 epochs; CNN hinge shows a larger `g_loss` spike.
 
 **Train**
 
-![train_losses](images/wandb_charts/train_losses.png)
+mnist_train_losses
 
 **Validation**
 
-![val_losses](images/wandb_charts/val_losses.png)
+mnist_val_losses
 
 ### Qualitative comparison (wandb `gen_imgs`)
 
 **1. MLP vs CNN** (hinge, 50 epochs) — MLP is recognizable but noisier; CNN strokes look smoother.
 
-![compare_arch](images/compare/compare_arch_mlp_vs_cnn.png)
+mnist_compare_arch
 
 **2. MSE vs Hinge** (MLP, 50 epochs) — both clear 0–9; hinge looks slightly cleaner here.
 
-![compare_loss](images/compare/compare_loss_mse_vs_hinge.png)
+mnist_compare_loss
 
 **3. 20 vs 100 epochs** (MLP, hinge) — 20 epochs still grainy; 100 epochs is sharper.
 
-![compare_epochs](images/compare/compare_epochs_20_vs_100.png)
+mnist_compare_epochs
 
 **4. lr 1e-4 vs 5e-4** (MLP, hinge, 50 epochs) — `1e-4` cleaner; `5e-4` thicker / more distorted.
 
-![compare_lr](images/compare/compare_lr_1e-4_vs_5e-4.png)
+mnist_compare_lr
 
 Example wandb media panel (MLP hinge, 50 epochs):
 
-![wandb_gen_example](images/wandb/mnist_mlp_hinge_bs64_ep50_lr0.0002__oo9rszfq_gen_imgs.png)
-
-### Answers (short)
-
-- **Discriminator role:** Score real vs fake, conditioned on the digit label. It raises scores on real `(img, label)` and lowers scores on fakes; the generator trains against that (`mse` or `hinge`).
-- **`noise` + `labels`:** `noise` is latent `z ~ N(0,I)`; `labels` pick the digit class. At inference, set `labels = 5` and sample `z` to generate digit 5.
-- **Production deploy:** freeze/export weights, version artifacts, serve via API, monitor latency/quality, gate rollouts.
-- **Multi-GPU:** use Lightning `Trainer` accelerator/strategy; keep tensors on the module device and let Lightning move batches / sync grads.
+mnist_wandb_gen_example
 
 ---
 
+
+
+## CIFAR-10 results
+
+Color 32×32, 10 classes (`channels=3`). Small ablation (4 runs): arch / loss / epochs. CNN is the default for this dataset.
+
+### Shared setup
+
+
+| Parameter  | Value                                       | Where                   |
+| ---------- | ------------------------------------------- | ----------------------- |
+| Dataset    | CIFAR-10 (32×32 RGB, normalized to [-1, 1]) | `cifar10_datamodule`    |
+| Batch size | 64                                          | `datamodule.batch_size` |
+| Default    | CNN + hinge + lr=`2e-4`                     | `cifar10_gan_model`     |
+
+
+
+
+### Ablation (4 runs)
+
+
+| Ablation     | Fixed                       | Varied               |
+| ------------ | --------------------------- | -------------------- |
+| Architecture | hinge, 50 epochs, lr=`2e-4` | **cnn** vs **mlp**   |
+| Loss         | CNN, 50 epochs, lr=`2e-4`   | **mse** vs **hinge** |
+| Epochs       | CNN, hinge, lr=`2e-4`       | **20** vs **50**     |
+
+
+
+
+### Loss curves (wandb charts)
+
+MLP (red) keeps higher `d_loss` / `real_loss` and a collapsed-looking flat `g_loss`. CNN hinge 50 (green) is more stable; CNN hinge 20 (blue) is noisier with rising `g_loss`. CNN MSE (teal) tends to show lower / flatter D losses on val.
+
+**Train**
+
+cifar10_train_losses
+
+**Validation**
+
+cifar10_val_losses
+
+### Qualitative comparison (wandb `gen_imgs`)
+
+**1. MLP vs CNN** (hinge, 50 epochs) — MLP stays noisy / less class-structured; CNN forms clearer color blobs by class.
+
+cifar10_compare_arch
+
+**2. MSE vs Hinge** (CNN, 50 epochs) — both produce structured color samples; hinge often looks a bit sharper here.
+
+cifar10_compare_loss
+
+**3. 20 vs 50 epochs** (CNN, hinge) — 20 epochs is blurrier; 50 epochs improves structure / color separation.
+
+cifar10_compare_epochs
+
+Example wandb media panel (CNN hinge, 50 epochs):
+
+cifar10_wandb_gen_example
+
+---
+
+
+
+
+
+---
+
+
+
 ## What is all this?
+
 This "programming assignment" is really just a way to get you used to
 some of the tools we use every day at Pantheon to help with our research.
 
 There are 4 fundamental areas that this small task will have you cover:
 
 1. Getting familiar with training models using [pytorch-lightning](https://pytorch-lightning.readthedocs.io/en/latest/starter/new-project.html)
-
 2. Using the [Hydra](https://hydra.cc/) framework
-
 3. Logging and reporting your experiments on [weights and biases](https://wandb.ai/site)
-
 4. Showing some basic machine learning knowledge
 
+
+
 ## What's the task?
+
 The actual machine learning task you'll be doing is fairly simple! 
 You will be using a very simple GAN to generate fake
 [MNIST](https://pytorch.org/vision/stable/datasets.html#mnist) images.
@@ -105,8 +192,10 @@ To make the model train you will need to do a few things:
 - [x] Complete the model yaml config (`model/mnist_gan_model.yaml`)
 - [x] Complete the implementation of the model's `step` method
 - [x] Implement logging functionality to view loss curves 
+
 and predicted samples during training, using the pytorch lightning
 callback method `on_epoch_end` (use [wandb](https://wandb.ai/site)!) 
+
 - [x] Answer some questions about the code (see the top of this README)
 
 **All implementation tasks in the code are marked with** `TODO`
@@ -115,10 +204,12 @@ Don't feel limited to these tasks above! Feel free to improve on various parts o
 
 For example, training the model for around 20 epochs will give you results like this:
 
-![example_train](images/example_train.png)
+example_train
 
 ## Getting started
+
 After cloning this repo, install dependencies
+
 ```yaml
 # [OPTIONAL] create conda environment
 conda create --name pantheon-py38 python=3.8
@@ -129,6 +220,7 @@ pip install -r requirements.txt
 ```
 
 Train model with experiment configuration
+
 ```yaml
 # default
 python run.py experiment=train_mnist_gan.yaml
@@ -141,6 +233,7 @@ python run.py experiment=train_mnist_gan.yaml trainer.gpus=1
 ```
 
 You can override any parameter from command line like this
+
 ```yaml
 python run.py experiment=train_mnist_gan.yaml trainer.max_epochs=20 datamodule.batch_size=32
 ```
@@ -161,19 +254,20 @@ Staying within the given Hydra - Pytorch-lightning - Wandb framework, show off y
 - **Add more plugins/dependecy**: on top of the provided framework
 - **Train a completely different model**: this may be especially relevant to you if your existing expertise is not centered in image-based GANs. You may want to re-create a toy sample related to your past research. Do remember to still use the provided framework.
 
+
+
 ## Questions
 
 Try to prepare some short answers to the following questions below for discussion in the interview.
 
-* What is the role of the discriminator in a GAN model? Use this project's discriminator as an example.
-
-* The generator network in this code base takes two arguments: `noise` and `labels`.
+- What is the role of the discriminator in a GAN model? Use this project's discriminator as an example.
+- The generator network in this code base takes two arguments: `noise` and `labels`.
 What are these inputs and how could they be used at inference time to generate an image of the number 5?
+- What steps are needed to deploy a model into production?
+- If you wanted to train with multiple GPUs, 
+what can you do in pytorch lightning to make sure data is allocated to the correct GPU?
 
-* What steps are needed to deploy a model into production?
 
-* If you wanted to train with multiple GPUs, 
-what can you do in pytorch lightning to make sure data is allocated to the correct GPU? 
 
 ## Submission
 
@@ -181,14 +275,14 @@ what can you do in pytorch lightning to make sure data is allocated to the corre
 - Add a section at the top of this README, containing your answers to the questions, as well as the output `wandb` graphs and images resulting from your training run. You are also invited to talk about difficulties you encountered and how you overcame them
 - Link to your git repository in your email reply and share it with us/make it public
 
+
+
 # Chatbot Assignment:
 
 To complete this assignment, please use any LLM evaluation platform or tool you are familiar with — or simply try with [Poe](https://poe.com/) — to test different models, capture their responses, and document your findings.
 
-* Compare atleast 3 different models and provide insights on Content Quality, Contextual Understanding, Language Fluency and Ethical Considerations with examples.
+- Compare atleast 3 different models and provide insights on Content Quality, Contextual Understanding, Language Fluency and Ethical Considerations with examples.
+- What are the parameters that can be used to control response. Explain in detail.
+- Explore various techniques used in prompt engineering, such as template-based prompts, rule-based prompts, and machine learning-based prompts and provide what are the challenges and considerations in designing effective prompts with examples.
+- What is retrieval-augmented generation(RAG) and how is it applied in natural language generation tasks?
 
-* What are the parameters that can be used to control response. Explain in detail.
-
-* Explore various techniques used in prompt engineering, such as template-based prompts, rule-based prompts, and machine learning-based prompts and provide what are the challenges and considerations in designing effective prompts with examples.
-
-* What is retrieval-augmented generation(RAG) and how is it applied in natural language generation tasks?

@@ -59,13 +59,14 @@ class ConvDiscriminator(nn.Module):
             layers.append(nn.LeakyReLU(0.2, inplace=True))
             return layers
 
-        # 32 -> 16 -> 8 -> 4 -> 2
+        # Downsample x16 then pool to 1x1 (works for 32, and other sizes divisible by 16)
         self.model = nn.Sequential(
             *disc_block(channels + 1, 64, normalize=False),
             *disc_block(64, 128),
             *disc_block(128, 256),
             *disc_block(256, 512),
-            nn.Conv2d(512, 1, 2, 1, 0),  # 2x2 -> 1x1
+            nn.AdaptiveAvgPool2d(1),
+            nn.Conv2d(512, 1, 1),
         )
 
     def forward(self, img, labels):
