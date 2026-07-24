@@ -12,14 +12,20 @@ data/**
 
 # Training / experiment outputs
 logs/
-wandb/
+/wandb/
 ckpts/
 outputs/
 multirun/
 *.ckpt
 
-# Local notes (do not upload)
+images/wandb/_tmp_*/
+
+# Local-only notes / helpers (not part of submission)
 LOCAL_NOTES.md
+project.csv
+images/wandb_index.json
+images/wandb_runs_meta.csv
+scripts/
 
 # OS
 .DS_Store

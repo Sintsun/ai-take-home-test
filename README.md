@@ -1,13 +1,75 @@
-<div align="center">
-
 # Pantheon Lab Programming Assignment
 
-<a href="https://pytorch.org/get-started/locally/"><img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-ee4c2c?logo=pytorch&logoColor=white"></a>
-<a href="https://pytorchlightning.ai/"><img alt="Lightning" src="https://img.shields.io/badge/-Lightning-792ee5?logo=pytorchlightning&logoColor=white"></a>
-<a href="https://hydra.cc/"><img alt="Config: Hydra" src="https://img.shields.io/badge/Config-Hydra-89b8cd"></a>
-<a href="https://github.com/ashleve/lightning-hydra-template"><img alt="Template" src="https://img.shields.io/badge/-Lightning--Hydra--Template-017F2F?style=flat&logo=github&labelColor=gray"></a><br>
+## Submission notes (results)
 
-</div>
+**W&B project:** [sintsun01-ai/Take-Home-Task](https://wandb.ai/sintsun01-ai/Take-Home-Task)
+
+Sample grids are final `gen_imgs` logged with `wandb.Image` (fixed noise, labels 0–9, 2×5). Figures: `images/compare/`, `images/wandb_charts/`, `images/wandb/`.
+
+### Shared training setup
+
+| Parameter  | Value                                           | Where                            |
+| ---------- | ----------------------------------------------- | -------------------------------- |
+| Dataset    | MNIST (resized to 32×32, normalized to [-1, 1]) | `datamodule`                     |
+| Batch size | 64                                              | `datamodule.batch_size`          |
+| Optimizers | Adam for G and D                                | `model.lr`, `b1=0.5`, `b2=0.999` |
+| Latent dim | 100                                             | `model.latent_dim`               |
+| Classes    | 10 (conditional labels)                         | `model.n_classes`                |
+| Default LR | `2e-4` (unless noted)                           | `model.lr`                       |
+
+### Ablation parameters (what we varied)
+
+| Ablation      | Fixed                              | Varied                                                                      |
+| ------------- | ---------------------------------- | --------------------------------------------------------------------------- |
+| Architecture  | hinge, 50 epochs, lr=`2e-4`, bs=64 | `model.arch`: **mlp** vs **cnn** (`model/generator`, `model/discriminator`) |
+| Loss          | MLP, 50 epochs, lr=`2e-4`, bs=64   | `model.loss_type`: **mse** vs **hinge**                                     |
+| Epochs        | MLP, hinge, lr=`2e-4`, bs=64       | `trainer.max_epochs`: **20** vs **100**                                     |
+| Learning rate | MLP, hinge, 50 epochs, bs=64       | `model.lr`: **1e-4** vs **5e-4**                                            |
+
+Run naming: `mnist_{arch}_{loss}_bs{bs}_ep{epochs}_lr{lr}`.
+
+### Loss curves (wandb charts)
+
+Training / validation losses (`g_loss`, `d_loss`, `real_loss`, `fake_loss` vs `trainer/global_step`). Oscillation is normal for GANs; the longer green curve is MLP hinge 100 epochs; CNN hinge (orange) shows a larger `g_loss` spike.
+
+**Train**
+
+![train_losses](images/wandb_charts/train_losses.png)
+
+**Validation**
+
+![val_losses](images/wandb_charts/val_losses.png)
+
+### Qualitative comparison (wandb `gen_imgs`)
+
+**1. MLP vs CNN** (hinge, 50 epochs) — MLP is recognizable but noisier; CNN strokes look smoother.
+
+![compare_arch](images/compare/compare_arch_mlp_vs_cnn.png)
+
+**2. MSE vs Hinge** (MLP, 50 epochs) — both clear 0–9; hinge looks slightly cleaner here.
+
+![compare_loss](images/compare/compare_loss_mse_vs_hinge.png)
+
+**3. 20 vs 100 epochs** (MLP, hinge) — 20 epochs still grainy; 100 epochs is sharper.
+
+![compare_epochs](images/compare/compare_epochs_20_vs_100.png)
+
+**4. lr 1e-4 vs 5e-4** (MLP, hinge, 50 epochs) — `1e-4` cleaner; `5e-4` thicker / more distorted.
+
+![compare_lr](images/compare/compare_lr_1e-4_vs_5e-4.png)
+
+Example wandb media panel (MLP hinge, 50 epochs):
+
+![wandb_gen_example](images/wandb/mnist_mlp_hinge_bs64_ep50_lr0.0002__oo9rszfq_gen_imgs.png)
+
+### Answers (short)
+
+- **Discriminator role:** Score real vs fake, conditioned on the digit label. It raises scores on real `(img, label)` and lowers scores on fakes; the generator trains against that (`mse` or `hinge`).
+- **`noise` + `labels`:** `noise` is latent `z ~ N(0,I)`; `labels` pick the digit class. At inference, set `labels = 5` and sample `z` to generate digit 5.
+- **Production deploy:** freeze/export weights, version artifacts, serve via API, monitor latency/quality, gate rollouts.
+- **Multi-GPU:** use Lightning `Trainer` accelerator/strategy; keep tensors on the module device and let Lightning move batches / sync grads.
+
+---
 
 ## What is all this?
 This "programming assignment" is really just a way to get you used to
@@ -40,12 +102,12 @@ the trainer, model, datamodule, callbacks and the logger.
 
 To make the model train you will need to do a few things:
 
-- [ ] Complete the model yaml config (`model/mnist_gan_model.yaml`)
-- [ ] Complete the implementation of the model's `step` method
-- [ ] Implement logging functionality to view loss curves 
+- [x] Complete the model yaml config (`model/mnist_gan_model.yaml`)
+- [x] Complete the implementation of the model's `step` method
+- [x] Implement logging functionality to view loss curves 
 and predicted samples during training, using the pytorch lightning
 callback method `on_epoch_end` (use [wandb](https://wandb.ai/site)!) 
-- [ ] Answer some questions about the code (see the bottom of this README)
+- [x] Answer some questions about the code (see the top of this README)
 
 **All implementation tasks in the code are marked with** `TODO`
 
@@ -53,7 +115,7 @@ Don't feel limited to these tasks above! Feel free to improve on various parts o
 
 For example, training the model for around 20 epochs will give you results like this:
 
-![example_train](./images/example_train.png)
+![example_train](images/example_train.png)
 
 ## Getting started
 After cloning this repo, install dependencies
@@ -130,5 +192,3 @@ To complete this assignment, please use any LLM evaluation platform or tool you 
 * Explore various techniques used in prompt engineering, such as template-based prompts, rule-based prompts, and machine learning-based prompts and provide what are the challenges and considerations in designing effective prompts with examples.
 
 * What is retrieval-augmented generation(RAG) and how is it applied in natural language generation tasks?
-
-<br>

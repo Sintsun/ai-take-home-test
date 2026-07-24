@@ -2,7 +2,7 @@
 
 wandb:
   _target_: pytorch_lightning.loggers.wandb.WandbLogger
-  project: "Tests"
+  project: "Take-Home-Task"
   name: mnist_${model.arch}_${model.loss_type}_bs${datamodule.batch_size}_ep${trainer.max_epochs}_lr${model.lr}
   save_dir: "."
   offline: False # set True to store all logs only locally
